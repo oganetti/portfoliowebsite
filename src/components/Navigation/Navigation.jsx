@@ -24,6 +24,12 @@ const Navigation = () => {
         >
           contact
         </Link>
+        <Link
+          to="/cekilis"
+          className={location.pathname.startsWith('/cekilis') ? 'active' : ''}
+        >
+          çekiliş
+        </Link>
       </div>
     </nav>
   );
