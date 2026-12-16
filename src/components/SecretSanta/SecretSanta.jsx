@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Falling from './Falling';
+import Santa from './Santa';
+import { createMusic } from './music';
 import './SecretSanta.css';
 
 const FONT_HREF =
@@ -16,6 +18,59 @@ function useFonts() {
     link.href = FONT_HREF;
     document.head.appendChild(link);
   }, []);
+}
+
+// Arka plan müziği. Tarayıcılar sesi ancak bir tıklamadan sonra başlatmaya izin verir:
+// tercih kapalı değilse sayfadaki ilk tıklamada otomatik başlar.
+const MUSIC_PREF = 'cekilis:music';
+
+function useMusic() {
+  const engine = useRef(null);
+  const [on, setOn] = useState(false);
+  const wanted = useRef(localStorage.getItem(MUSIC_PREF) !== 'off');
+
+  const getEngine = () => (engine.current ||= createMusic());
+
+  const play = useCallback(() => {
+    getEngine()
+      .start()
+      .then(() => setOn(true))
+      .catch(() => setOn(false));
+  }, []);
+
+  useEffect(() => {
+    const first = (e) => {
+      if (e.target?.closest?.('.ss-music')) return; // müzik butonu kendi işini yapsın
+      if (wanted.current && !getEngine().playing) play();
+    };
+    window.addEventListener('pointerdown', first);
+    window.addEventListener('keydown', first);
+    return () => {
+      window.removeEventListener('pointerdown', first);
+      window.removeEventListener('keydown', first);
+      engine.current?.stop();
+    };
+  }, [play]);
+
+  const toggle = (e) => {
+    e.stopPropagation();
+    if (getEngine().playing) {
+      engine.current.stop();
+      setOn(false);
+      wanted.current = false;
+      localStorage.setItem(MUSIC_PREF, 'off');
+    } else {
+      wanted.current = true;
+      localStorage.setItem(MUSIC_PREF, 'on');
+      play();
+    }
+  };
+
+  const unlock = () => {
+    if (wanted.current && !getEngine().playing) play();
+  };
+
+  return { on, toggle, unlock };
 }
 
 const nextYear = () => {
@@ -62,7 +117,7 @@ async function api(action, payload) {
 }
 
 // ---------------- Giriş ekranı ----------------
-function Entry({ initialCode, onJoined }) {
+function Entry({ initialCode, onJoined, notice }) {
   const [mode, setMode] = useState(initialCode ? 'join' : 'create');
   const [name, setName] = useState('');
   const [code, setCode] = useState(initialCode || '');
@@ -91,6 +146,8 @@ function Entry({ initialCode, onJoined }) {
       <span className="ss-eyebrow">{nextYear()}</span>
       <h1 className="ss-title">Yılbaşı Çekilişi</h1>
       <p className="ss-sub">Oda kur, arkadaşlarını çağır, kurayı çek. Herkes kime hediye alacağını sadece kendisi görür.</p>
+
+      {notice && <div className="ss-error ss-notice">{notice}</div>}
 
       {!initialCode && (
         <div className="ss-tabs">
@@ -272,6 +329,7 @@ export default function SecretSanta() {
   const [fatal, setFatal] = useState('');
   const inflight = useRef(false);
   useFonts();
+  const music = useMusic();
 
   // URL değişince o odanın kayıtlı oturumunu yükle.
   useEffect(() => {
@@ -346,10 +404,7 @@ export default function SecretSanta() {
   let content;
   if (!session) {
     content = (
-      <>
-        {fatal && <div className="ss-error ss-top-error">{fatal}</div>}
-        <Entry initialCode={code} onJoined={onJoined} />
-      </>
+<Entry initialCode={code} onJoined={onJoined} notice={fatal} />
     );
   } else if (!state) {
     content = <div className="ss-card ss-loading">Yükleniyor…</div>;
@@ -362,7 +417,28 @@ export default function SecretSanta() {
   return (
     <div className="ss-page">
       <Falling />
-      <main className="ss-main">{content}</main>
+      <main className="ss-main">
+        <div className="ss-stage">
+          <Santa excite={state?.target || null} onPoke={music.unlock} />
+          {content}
+        </div>
+      </main>
+      <button
+        type="button"
+        className={`ss-music ${music.on ? 'on' : ''}`}
+        onClick={music.toggle}
+        aria-pressed={music.on}
+        title={music.on ? 'Müziği kapat' : 'Müziği aç'}
+      >
+        <span className="ss-music-icon" aria-hidden="true">
+          {music.on ? (
+            <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="6" cy="18" r="3" fill="currentColor" /><circle cx="17" cy="16" r="3" fill="currentColor" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="6" cy="18" r="3" fill="currentColor" /><circle cx="17" cy="16" r="3" fill="currentColor" /><path d="M3 3l18 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+          )}
+        </span>
+        {music.on ? 'Müzik açık' : 'Müzik kapalı'}
+      </button>
     </div>
   );
 }
