@@ -2,7 +2,26 @@
 // Yılbaşı çekilişi: oda kur / katıl → lobi → geri sayım → hediye alacağın kişi.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import Falling from './Falling';
 import './SecretSanta.css';
+
+const FONT_HREF =
+  'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Space+Mono:wght@400;700&display=swap';
+
+function useFonts() {
+  useEffect(() => {
+    if (document.querySelector(`link[href="${FONT_HREF}"]`)) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = FONT_HREF;
+    document.head.appendChild(link);
+  }, []);
+}
+
+const nextYear = () => {
+  const d = new Date();
+  return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+};
 
 const sessionKey = (code) => `cekilis:${code}`;
 
@@ -69,6 +88,7 @@ function Entry({ initialCode, onJoined }) {
 
   return (
     <div className="ss-card">
+      <span className="ss-eyebrow">{nextYear()}</span>
       <h1 className="ss-title">Yılbaşı Çekilişi</h1>
       <p className="ss-sub">Oda kur, arkadaşlarını çağır, kurayı çek. Herkes kime hediye alacağını sadece kendisi görür.</p>
 
@@ -170,7 +190,7 @@ function Lobby({ state, session, onAction, error }) {
       {isAdmin ? (
         <>
           <button className="ss-primary big" disabled={!enough} onClick={() => onAction('draw')}>
-            🎁 Kurayı çek
+            Kurayı çek
           </button>
           {!enough && <p className="ss-hint">Kura için en az 3 kişi lazım.</p>}
           <p className="ss-hint">Herkes katıldıktan sonra bas. Kura çekildikten sonra kimse katılamaz.</p>
@@ -207,9 +227,16 @@ function Reveal({ state, clockOffset, onRefresh }) {
   if (state.target) {
     return (
       <div className="ss-card ss-reveal">
-        <p className="ss-sub">{state.me.name}, hediye alacağın kişi:</p>
-        <div className="ss-target">{state.target}</div>
-        <p className="ss-hint">🤫 Kimseye söyleme! Bu sayfaya sonra tekrar girersen yine burada göreceksin.</p>
+        <span className="ss-eyebrow">Hediye alacağın kişi</span>
+        <div className="ss-tag-row">
+          <span className="ss-tag-label">Kimden</span>
+          <span className="ss-tag-value">{state.me.name}</span>
+        </div>
+        <div className="ss-tag-row big">
+          <span className="ss-tag-label">Kime</span>
+          <span className="ss-target">{state.target}</span>
+        </div>
+        <p className="ss-hint">Kimseye söyleme. Bu sayfaya sonra tekrar girersen sonucun yine burada.</p>
       </div>
     );
   }
@@ -244,6 +271,7 @@ export default function SecretSanta() {
   const [error, setError] = useState('');
   const [fatal, setFatal] = useState('');
   const inflight = useRef(false);
+  useFonts();
 
   // URL değişince o odanın kayıtlı oturumunu yükle.
   useEffect(() => {
@@ -333,11 +361,7 @@ export default function SecretSanta() {
 
   return (
     <div className="ss-page">
-      <div className="ss-snow" aria-hidden="true">
-        {Array.from({ length: 40 }, (_, i) => (
-          <span key={i} style={{ '--i': i }} />
-        ))}
-      </div>
+      <Falling />
       <main className="ss-main">{content}</main>
     </div>
   );
